@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { 
-  Plus, 
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Plus,
   Search,
   Package,
   Tag,
@@ -15,258 +15,375 @@ import {
   Table,
   Grid3X3,
   DollarSign,
-  Clock
-} from 'lucide-react'
-import apiClient from '@/api/client'
-import { toastHelpers } from '@/lib/toast-helpers'
-import { ProductForm } from '@/components/forms/ProductForm'
-import { CategoryForm } from '@/components/forms/CategoryForm'
-import { AdminMenuTable } from '@/components/admin/AdminMenuTable'
-import { AdminCategoriesTable } from '@/components/admin/AdminCategoriesTable'
-import { PaginationControlsComponent } from '@/components/ui/pagination-controls'
-import { usePagination } from '@/hooks/usePagination'
-import { ProductListSkeleton, CategoryListSkeleton, SearchingSkeleton } from '@/components/ui/skeletons'
-import { InlineLoading } from '@/components/ui/loading-spinner'
-import type { Product, Category } from '@/types'
+} from "lucide-react";
+import apiClient from "@/api/client";
+import { toastHelpers } from "@/lib/toast-helpers";
+import { ProductForm } from "@/components/forms/ProductForm";
+import { CategoryForm } from "@/components/forms/CategoryForm";
+import { AdminMenuTable } from "@/components/admin/AdminMenuTable";
+import { AdminCategoriesTable } from "@/components/admin/AdminCategoriesTable";
+import { PaginationControlsComponent } from "@/components/ui/pagination-controls";
+import { usePagination } from "@/hooks/usePagination";
+import {
+  ProductListSkeleton,
+  CategoryListSkeleton,
+  SearchingSkeleton,
+} from "@/components/ui/skeletons";
+import { InlineLoading } from "@/components/ui/loading-spinner";
+import type { Product, Category } from "@/types";
 
-type ViewMode = 'list' | 'product-form' | 'category-form'
-type DisplayMode = 'table' | 'cards'
-type ActiveTab = 'products' | 'categories'
+type ViewMode = "list" | "product-form" | "category-form";
+type DisplayMode = "table" | "cards";
+type ActiveTab = "products" | "categories";
 
 export function AdminMenuManagement() {
-  const [viewMode, setViewMode] = useState<ViewMode>('list')
-  const [displayMode, setDisplayMode] = useState<DisplayMode>('table')
-  const [activeTab, setActiveTab] = useState<ActiveTab>('products')
-  const [searchTerm, setSearchTerm] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [categorySearch, setCategorySearch] = useState('')
-  const [debouncedCategorySearch, setDebouncedCategorySearch] = useState('')
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
-  const [showCreateProductForm, setShowCreateProductForm] = useState(false)
-  const [showCreateCategoryForm, setShowCreateCategoryForm] = useState(false)
-  const [isSearching, setIsSearching] = useState(false)
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("table");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("products");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [categorySearch, setCategorySearch] = useState("");
+  const [debouncedCategorySearch, setDebouncedCategorySearch] = useState("");
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [showCreateProductForm, setShowCreateProductForm] = useState(false);
+  const [showCreateCategoryForm, setShowCreateCategoryForm] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
+
+  // Responsive breakpoint detection
+  useEffect(() => {
+    const checkScreenSize = () => {
+      const isMobileSize = window.innerWidth < 768;
+      setIsMobile(isMobileSize);
+      // Auto switch to cards view on mobile
+      if (isMobileSize && displayMode === "table") {
+        setDisplayMode("cards");
+      }
+    };
+
+    checkScreenSize();
+    window.addEventListener("resize", checkScreenSize);
+    return () => window.removeEventListener("resize", checkScreenSize);
+  }, [displayMode]);
 
   // Pagination hooks
-  const productsPagination = usePagination({ 
-    initialPage: 1, 
+  const productsPagination = usePagination({
+    initialPage: 1,
     initialPageSize: 10,
-    total: 0 
-  })
-  
-  const categoriesPagination = usePagination({ 
-    initialPage: 1, 
+    total: 0,
+  });
+
+  const categoriesPagination = usePagination({
+    initialPage: 1,
     initialPageSize: 10,
-    total: 0 
-  })
+    total: 0,
+  });
 
   // Debounce product search
   useEffect(() => {
     if (searchTerm !== debouncedSearch) {
-      setIsSearching(true)
+      setIsSearching(true);
     }
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchTerm)
-      productsPagination.goToFirstPage()
-      setIsSearching(false)
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [searchTerm, debouncedSearch])
+      setDebouncedSearch(searchTerm);
+      productsPagination.goToFirstPage();
+      setIsSearching(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchTerm, debouncedSearch]);
 
   // Debounce category search
   useEffect(() => {
     if (categorySearch !== debouncedCategorySearch) {
-      setIsSearching(true)
+      setIsSearching(true);
     }
     const timer = setTimeout(() => {
-      setDebouncedCategorySearch(categorySearch)
-      categoriesPagination.goToFirstPage()
-      setIsSearching(false)
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [categorySearch, debouncedCategorySearch])
+      setDebouncedCategorySearch(categorySearch);
+      categoriesPagination.goToFirstPage();
+      setIsSearching(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [categorySearch, debouncedCategorySearch]);
 
   // Fetch products with pagination
-  const { data: productsData, isLoading: isLoadingProducts, isFetching: isFetchingProducts } = useQuery({
-    queryKey: ['admin-products', productsPagination.page, productsPagination.pageSize, debouncedSearch],
-    queryFn: () => apiClient.getAdminProducts({
-      page: productsPagination.page,
-      per_page: productsPagination.pageSize,
-      search: debouncedSearch || undefined
-    }).then((res: any) => res.data)
-  })
+  const {
+    data: productsData,
+    isLoading: isLoadingProducts,
+    isFetching: isFetchingProducts,
+  } = useQuery({
+    queryKey: [
+      "admin-products",
+      productsPagination.page,
+      productsPagination.pageSize,
+      debouncedSearch,
+    ],
+    queryFn: () =>
+      apiClient
+        .getAdminProducts({
+          page: productsPagination.page,
+          per_page: productsPagination.pageSize,
+          search: debouncedSearch || undefined,
+        })
+        .then((res: any) => res.data.products),
+  });
 
   // Fetch categories with pagination
-  const { data: categoriesData, isLoading: isLoadingCategories, isFetching: isFetchingCategories } = useQuery({
-    queryKey: ['admin-categories', categoriesPagination.page, categoriesPagination.pageSize, debouncedCategorySearch],
-    queryFn: () => apiClient.getAdminCategories({
-      page: categoriesPagination.page,
-      per_page: categoriesPagination.pageSize,
-      search: debouncedCategorySearch || undefined
-    }).then((res: any) => res.data)
-  })
+  const {
+    data: categoriesData,
+    isLoading: isLoadingCategories,
+    isFetching: isFetchingCategories,
+  } = useQuery({
+    queryKey: [
+      "admin-categories",
+      categoriesPagination.page,
+      categoriesPagination.pageSize,
+      debouncedCategorySearch,
+    ],
+    queryFn: () =>
+      apiClient
+        .getCategories({
+          page: categoriesPagination.page,
+          per_page: categoriesPagination.pageSize,
+          search: debouncedCategorySearch || undefined,
+        })
+        .then((res: any) => res.data),
+  });
 
   // Extract data and pagination info
-  const products = Array.isArray(productsData) ? productsData : (productsData as any)?.data || []
-  const productsPaginationInfo = (productsData as any)?.pagination || { total: 0 }
+  const products = Array.isArray(productsData)
+    ? productsData
+    : (productsData as any)?.data || [];
+  const productsPaginationInfo = (productsData as any)?.pagination || {
+    total: 0,
+  };
 
-  const categories = Array.isArray(categoriesData) ? categoriesData : (categoriesData as any)?.data || []
-  const categoriesPaginationInfo = (categoriesData as any)?.pagination || { total: 0 }
+  const categories = Array.isArray(categoriesData)
+    ? categoriesData
+    : (categoriesData as any)?.data || [];
+  const categoriesPaginationInfo = (categoriesData as any)?.pagination || {
+    total: 0,
+  };
 
   // Delete product mutation
   const deleteProductMutation = useMutation({
     mutationFn: (id: string) => apiClient.deleteProduct(id),
     onSuccess: (_, productId) => {
-      queryClient.invalidateQueries({ queryKey: ['admin-products'] })
-      toastHelpers.productDeleted(productId)
+      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+      toastHelpers.productDeleted(productId);
     },
     onError: (error: any) => {
-      toastHelpers.apiError('Delete product', error)
-    }
-  })
+      toastHelpers.apiError("Delete product", error);
+    },
+  });
 
   // Delete category mutation
   const deleteCategoryMutation = useMutation({
     mutationFn: (id: string) => apiClient.deleteCategory(id),
     onSuccess: (_, categoryId) => {
-      queryClient.invalidateQueries({ queryKey: ['admin-categories'] })
-      toastHelpers.categoryDeleted(categoryId)
+      queryClient.invalidateQueries({ queryKey: ["admin-categories"] });
+      toastHelpers.apiSuccess("Delete category", categoryId);
     },
     onError: (error: any) => {
-      toastHelpers.apiError('Delete category', error)
-    }
-  })
+      toastHelpers.apiError("Delete category", error);
+    },
+  });
 
   const handleFormSuccess = () => {
-    setShowCreateProductForm(false)
-    setShowCreateCategoryForm(false)
-    setEditingProduct(null)
-    setEditingCategory(null)
-    setViewMode('list')
-  }
+    setShowCreateProductForm(false);
+    setShowCreateCategoryForm(false);
+    setEditingProduct(null);
+    setEditingCategory(null);
+    setViewMode("list");
+  };
 
   const handleCancelForm = () => {
-    setShowCreateProductForm(false)
-    setShowCreateCategoryForm(false)
-    setEditingProduct(null)
-    setEditingCategory(null)
-    setViewMode('list')
-  }
+    setShowCreateProductForm(false);
+    setShowCreateCategoryForm(false);
+    setEditingProduct(null);
+    setEditingCategory(null);
+    setViewMode("list");
+  };
 
   const handleDeleteProduct = (product: Product) => {
     if (confirm(`Are you sure you want to delete "${product.name}"?`)) {
-      deleteProductMutation.mutate(product.id.toString())
+      deleteProductMutation.mutate(product.id.toString());
     }
-  }
+  };
 
   const handleDeleteCategory = (category: Category) => {
     if (confirm(`Are you sure you want to delete "${category.name}"?`)) {
-      deleteCategoryMutation.mutate(category.id.toString())
+      deleteCategoryMutation.mutate(category.id.toString());
     }
-  }
+  };
 
   // Show form if creating or editing
   if (showCreateProductForm || editingProduct) {
     return (
-      <div className="p-6">
+      <div className={isMobile ? "p-4" : "p-8"}>
         <ProductForm
           product={editingProduct || undefined}
-          mode={editingProduct ? 'edit' : 'create'}
+          mode={editingProduct ? "edit" : "create"}
           onSuccess={handleFormSuccess}
           onCancel={handleCancelForm}
         />
       </div>
-    )
+    );
   }
 
   if (showCreateCategoryForm || editingCategory) {
     return (
-      <div className="p-6">
+      <div className={isMobile ? "p-4" : "p-6"}>
         <CategoryForm
           category={editingCategory || undefined}
-          mode={editingCategory ? 'edit' : 'create'}
+          mode={editingCategory ? "edit" : "create"}
           onSuccess={handleFormSuccess}
           onCancel={handleCancelForm}
         />
       </div>
-    )
+    );
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div
+      className={`${isMobile ? "p-4" : "p-6"} space-y-${isMobile ? "4" : "6"}`}
+    >
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div
+        className={`${isMobile ? "space-y-3" : "flex items-center justify-between"}`}
+      >
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Menu Management</h2>
-          <p className="text-muted-foreground">
-            Manage your restaurant's products and categories
+          <h2
+            className={`font-bold tracking-tight ${isMobile ? "text-2xl" : "text-3xl"}`}
+          >
+            Menu Management
+          </h2>
+          <p className={`text-muted-foreground ${isMobile ? "text-sm" : ""}`}>
+            {isMobile
+              ? "Manage products & categories"
+              : "Manage your restaurant's products and categories"}
           </p>
         </div>
-        <div className="flex items-center space-x-4">
-          {/* View Toggle */}
-          <div className="flex items-center bg-muted rounded-lg p-1">
-            <Button
-              variant={displayMode === 'table' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setDisplayMode('table')}
-              className="px-3"
-            >
-              <Table className="h-4 w-4 mr-1" />
-              Table
-            </Button>
-            <Button
-              variant={displayMode === 'cards' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setDisplayMode('cards')}
-              className="px-3"
-            >
-              <Grid3X3 className="h-4 w-4 mr-1" />
-              Cards
-            </Button>
+        {!isMobile && (
+          <div className="flex items-center space-x-4">
+            {/* View Toggle */}
+            <div className="flex items-center bg-muted rounded-lg p-1">
+              <Button
+                variant={displayMode === "table" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setDisplayMode("table")}
+                className="px-3"
+              >
+                <Table className="h-4 w-4 mr-1" />
+                Table
+              </Button>
+              <Button
+                variant={displayMode === "cards" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setDisplayMode("cards")}
+                className="px-3"
+              >
+                <Grid3X3 className="h-4 w-4 mr-1" />
+                Cards
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as ActiveTab)} className="w-full">
-        <div className="flex items-center justify-between">
-          <TabsList className="grid w-[400px] grid-cols-2">
-            <TabsTrigger value="products" className="gap-2">
-              <Package className="h-4 w-4" />
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as ActiveTab)}
+        className="w-full"
+      >
+        <div
+          className={`${isMobile ? "space-y-3" : "flex items-center justify-between"}`}
+        >
+          <TabsList
+            className={`${isMobile ? "grid grid-cols-2 w-full" : "grid w-[400px] grid-cols-2"}`}
+          >
+            <TabsTrigger
+              value="products"
+              className={`gap-2 ${isMobile ? "text-sm" : ""}`}
+            >
+              <Package className={isMobile ? "h-3 w-3" : "h-4 w-4"} />
               Products ({products.length || 0})
             </TabsTrigger>
-            <TabsTrigger value="categories" className="gap-2">
-              <Tag className="h-4 w-4" />
+            <TabsTrigger
+              value="categories"
+              className={`gap-2 ${isMobile ? "text-sm" : ""}`}
+            >
+              <Tag className={isMobile ? "h-3 w-3" : "h-4 w-4"} />
               Categories ({categories.length || 0})
             </TabsTrigger>
           </TabsList>
+
+          {/* Mobile View Toggle */}
+          {isMobile && (
+            <div className="flex items-center bg-muted rounded-lg p-1">
+              <Button
+                variant={displayMode === "table" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setDisplayMode("table")}
+                className="px-3 text-xs"
+              >
+                <Table className="h-3 w-3 mr-1" />
+                Table
+              </Button>
+              <Button
+                variant={displayMode === "cards" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setDisplayMode("cards")}
+                className="px-3 text-xs"
+              >
+                <Grid3X3 className="h-3 w-3 mr-1" />
+                Cards
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Products Tab */}
-        <TabsContent value="products" className="space-y-6">
+        <TabsContent
+          value="products"
+          className={`space-y-${isMobile ? "4" : "6"}`}
+        >
           {/* Search and Add Product */}
           <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between gap-4">
+            <CardContent className={isMobile ? "pt-4 pb-4" : "pt-6"}>
+              <div
+                className={`${isMobile ? "space-y-3" : "flex items-center justify-between gap-4"}`}
+              >
                 <div className="relative flex-1">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search
+                    className={`absolute left-2 top-2.5 text-muted-foreground ${isMobile ? "h-3 w-3" : "h-4 w-4"}`}
+                  />
                   <Input
-                    placeholder="Search products by name, category, or description..."
+                    placeholder={
+                      isMobile
+                        ? "Search products..."
+                        : "Search products by name, category, or description..."
+                    }
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-8"
+                    className={isMobile ? "pl-8 text-sm" : "pl-8"}
                   />
-                  {isSearching && activeTab === 'products' && (
+                  {isSearching && activeTab === "products" && (
                     <div className="absolute right-2 top-2.5">
                       <InlineLoading size="sm" />
                     </div>
                   )}
                 </div>
-                <Button onClick={() => setShowCreateProductForm(true)} className="gap-2">
-                  <Plus className="h-4 w-4" />
-                  Add Product
+                <Button
+                  onClick={() => setShowCreateProductForm(true)}
+                  className={`gap-2 ${isMobile ? "w-full text-sm" : ""}`}
+                  size={isMobile ? "sm" : "default"}
+                >
+                  <Plus className={isMobile ? "h-3 w-3" : "h-4 w-4"} />
+                  {isMobile ? "Add Product" : "Add Product"}
                 </Button>
               </div>
             </CardContent>
@@ -274,7 +391,7 @@ export function AdminMenuManagement() {
 
           {/* Products List */}
           <div className="space-y-4">
-            {displayMode === 'table' ? (
+            {displayMode === "table" ? (
               <AdminMenuTable
                 data={products}
                 categories={categories}
@@ -289,13 +406,20 @@ export function AdminMenuManagement() {
                 <CardContent className="pt-6">
                   <div className="text-center py-8">
                     <Package className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900">No products</h3>
+                    <h3 className="mt-2 text-sm font-medium text-gray-900">
+                      No products
+                    </h3>
                     <p className="mt-1 text-sm text-gray-500">
-                      {searchTerm ? 'No products match your search.' : 'Get started by adding your first product.'}
+                      {searchTerm
+                        ? "No products match your search."
+                        : "Get started by adding your first product."}
                     </p>
                     {!searchTerm && (
                       <div className="mt-6">
-                        <Button onClick={() => setShowCreateProductForm(true)} className="gap-2">
+                        <Button
+                          onClick={() => setShowCreateProductForm(true)}
+                          className="gap-2"
+                        >
                           <Plus className="h-4 w-4" />
                           Add Product
                         </Button>
@@ -305,58 +429,92 @@ export function AdminMenuManagement() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div
+                className={`grid gap-${isMobile ? "3" : "4"} ${isMobile ? "grid-cols-1 sm:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}
+              >
                 {products.map((product: Product) => (
-                  <Card key={product.id} className="hover:shadow-md transition-shadow">
-                    <CardContent className="pt-6">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center space-x-3 flex-1">
+                  <Card
+                    key={product.id}
+                    className="hover:shadow-md transition-shadow"
+                  >
+                    <CardContent className={isMobile ? "pt-4 pb-4" : "pt-6"}>
+                      <div
+                        className={`${isMobile ? "space-y-3" : "flex items-start justify-between"}`}
+                      >
+                        <div
+                          className={`flex ${isMobile ? "flex-col space-y-3" : "items-center space-x-3"} flex-1`}
+                        >
                           <div className="flex-shrink-0">
                             {product.image_url ? (
-                              <img 
-                                src={product.image_url} 
+                              <img
+                                src={product.image_url}
                                 alt={product.name}
-                                className="h-12 w-12 rounded-lg object-cover"
+                                className={`rounded-lg object-cover ${isMobile ? "h-20 w-20 mx-auto" : "h-12 w-12"}`}
                               />
                             ) : (
-                              <div className="h-12 w-12 rounded-lg bg-gradient-to-r from-orange-400 to-pink-500 flex items-center justify-center">
-                                <Package className="h-6 w-6 text-white" />
+                              <div
+                                className={`rounded-lg bg-gradient-to-r from-orange-400 to-pink-500 flex items-center justify-center ${isMobile ? "h-20 w-20 mx-auto" : "h-12 w-12"}`}
+                              >
+                                <Package
+                                  className={`text-white ${isMobile ? "h-8 w-8" : "h-6 w-6"}`}
+                                />
                               </div>
                             )}
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="font-medium text-gray-900 truncate">{product.name}</h3>
-                            <p className="text-sm text-gray-500 line-clamp-2">
+                          <div
+                            className={`min-w-0 flex-1 ${isMobile ? "text-center" : ""}`}
+                          >
+                            <h3
+                              className={`font-medium text-gray-900 ${isMobile ? "text-sm" : ""} ${isMobile ? "" : "truncate"}`}
+                            >
+                              {product.name}
+                            </h3>
+                            <p
+                              className={`text-gray-500 line-clamp-2 ${isMobile ? "text-xs mt-1" : "text-sm"}`}
+                            >
                               {product.description || "No description"}
                             </p>
-                            <div className="flex items-center gap-2 mt-2">
-                              <Badge variant="outline" className="text-green-600">
-                                <DollarSign className="w-3 h-3 mr-1" />
+                            <div
+                              className={`flex items-center gap-2 mt-2 ${isMobile ? "justify-center" : ""}`}
+                            >
+                              <Badge
+                                variant="outline"
+                                className={`text-green-600 ${isMobile ? "text-xs" : ""}`}
+                              >
+                                <DollarSign
+                                  className={`mr-1 ${isMobile ? "w-2 h-2" : "w-3 h-3"}`}
+                                />
                                 {product.price}
-                              </Badge>
-                              <Badge variant="outline" className="text-blue-600">
-                                <Clock className="w-3 h-3 mr-1" />
-                                {product.preparation_time}min
                               </Badge>
                             </div>
                           </div>
                         </div>
-                        <div className="flex flex-col space-y-1 ml-2">
+                        <div
+                          className={`flex ${isMobile ? "justify-center space-x-2 w-full" : "flex-col space-y-1 ml-2"}`}
+                        >
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => setEditingProduct(product)}
-                            className="h-8 w-8 p-0"
+                            className={
+                              isMobile ? "flex-1 gap-1 text-xs" : "h-8 w-8 p-0"
+                            }
                           >
-                            <Edit className="h-4 w-4" />
+                            <Edit
+                              className={isMobile ? "h-3 w-3" : "h-4 w-4"}
+                            />
+                            {isMobile && "Edit"}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => handleDeleteProduct(product)}
-                            className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:border-red-300"
+                            className={`text-red-600 hover:text-red-700 hover:border-red-300 ${isMobile ? "flex-1 gap-1 text-xs" : "h-8 w-8 p-0"}`}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2
+                              className={isMobile ? "h-3 w-3" : "h-4 w-4"}
+                            />
+                            {isMobile && "Delete"}
                           </Button>
                         </div>
                       </div>
@@ -384,27 +542,42 @@ export function AdminMenuManagement() {
         </TabsContent>
 
         {/* Categories Tab */}
-        <TabsContent value="categories" className="space-y-6">
+        <TabsContent
+          value="categories"
+          className={`space-y-${isMobile ? "4" : "6"}`}
+        >
           {/* Search and Add Category */}
           <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between gap-4">
+            <CardContent className={isMobile ? "pt-4 pb-4" : "pt-6"}>
+              <div
+                className={`${isMobile ? "space-y-3" : "flex items-center justify-between gap-4"}`}
+              >
                 <div className="relative flex-1">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search
+                    className={`absolute left-2 top-2.5 text-muted-foreground ${isMobile ? "h-3 w-3" : "h-4 w-4"}`}
+                  />
                   <Input
-                    placeholder="Search categories by name or description..."
+                    placeholder={
+                      isMobile
+                        ? "Search categories..."
+                        : "Search categories by name or description..."
+                    }
                     value={categorySearch}
                     onChange={(e) => setCategorySearch(e.target.value)}
-                    className="pl-8"
+                    className={isMobile ? "pl-8 text-sm" : "pl-8"}
                   />
-                  {isSearching && activeTab === 'categories' && (
+                  {isSearching && activeTab === "categories" && (
                     <div className="absolute right-2 top-2.5">
                       <InlineLoading size="sm" />
                     </div>
                   )}
                 </div>
-                <Button onClick={() => setShowCreateCategoryForm(true)} className="gap-2">
-                  <Plus className="h-4 w-4" />
+                <Button
+                  onClick={() => setShowCreateCategoryForm(true)}
+                  className={`gap-2 ${isMobile ? "w-full text-sm" : ""}`}
+                  size={isMobile ? "sm" : "default"}
+                >
+                  <Plus className={isMobile ? "h-3 w-3" : "h-4 w-4"} />
                   Add Category
                 </Button>
               </div>
@@ -413,7 +586,7 @@ export function AdminMenuManagement() {
 
           {/* Categories List */}
           <div className="space-y-4">
-            {displayMode === 'table' ? (
+            {displayMode === "table" ? (
               <AdminCategoriesTable
                 data={categories}
                 onEdit={setEditingCategory}
@@ -424,17 +597,31 @@ export function AdminMenuManagement() {
               <CategoryListSkeleton />
             ) : categories.length === 0 ? (
               <Card>
-                <CardContent className="pt-6">
+                <CardContent className={isMobile ? "pt-4" : "pt-6"}>
                   <div className="text-center py-8">
-                    <Tag className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900">No categories</h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {categorySearch ? 'No categories match your search.' : 'Get started by adding your first category.'}
+                    <Tag
+                      className={`mx-auto text-gray-400 ${isMobile ? "h-8 w-8" : "h-12 w-12"}`}
+                    />
+                    <h3
+                      className={`mt-2 font-medium text-gray-900 ${isMobile ? "text-sm" : "text-sm"}`}
+                    >
+                      No categories
+                    </h3>
+                    <p
+                      className={`mt-1 text-gray-500 ${isMobile ? "text-xs" : "text-sm"}`}
+                    >
+                      {categorySearch
+                        ? "No categories match your search."
+                        : "Get started by adding your first category."}
                     </p>
                     {!categorySearch && (
                       <div className="mt-6">
-                        <Button onClick={() => setShowCreateCategoryForm(true)} className="gap-2">
-                          <Plus className="h-4 w-4" />
+                        <Button
+                          onClick={() => setShowCreateCategoryForm(true)}
+                          className="gap-2"
+                          size={isMobile ? "sm" : "default"}
+                        >
+                          <Plus className={isMobile ? "h-3 w-3" : "h-4 w-4"} />
                           Add Category
                         </Button>
                       </div>
@@ -443,41 +630,58 @@ export function AdminMenuManagement() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <div
+                className={`grid gap-${isMobile ? "3" : "4"} ${isMobile ? "grid-cols-1 sm:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-4"}`}
+              >
                 {categories.map((category: Category) => (
-                  <Card key={category.id} className="hover:shadow-md transition-shadow">
-                    <CardContent className="pt-6">
+                  <Card
+                    key={category.id}
+                    className="hover:shadow-md transition-shadow"
+                  >
+                    <CardContent className={isMobile ? "pt-4 pb-4" : "pt-6"}>
                       <div className="text-center">
-                        <div 
-                          className="mx-auto h-16 w-16 rounded-lg flex items-center justify-center mb-4"
-                          style={{ 
-                            backgroundColor: category.color || '#6B7280',
-                            color: 'white'
+                        <div
+                          className={`mx-auto rounded-lg flex items-center justify-center mb-4 ${isMobile ? "h-12 w-12" : "h-16 w-16"}`}
+                          style={{
+                            backgroundColor: category.color || "#6B7280",
+                            color: "white",
                           }}
                         >
-                          <Tag className="h-8 w-8" />
+                          <Tag className={isMobile ? "h-6 w-6" : "h-8 w-8"} />
                         </div>
-                        <h3 className="font-medium text-gray-900 mb-2">{category.name}</h3>
-                        <p className="text-sm text-gray-500 mb-4 line-clamp-2">
+                        <h3
+                          className={`font-medium text-gray-900 mb-2 ${isMobile ? "text-sm" : ""}`}
+                        >
+                          {category.name}
+                        </h3>
+                        <p
+                          className={`text-gray-500 mb-4 line-clamp-2 ${isMobile ? "text-xs" : "text-sm"}`}
+                        >
                           {category.description || "No description"}
                         </p>
-                        <div className="flex justify-center space-x-2">
+                        <div
+                          className={`flex ${isMobile ? "flex-col space-y-2" : "justify-center space-x-2"}`}
+                        >
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => setEditingCategory(category)}
-                            className="gap-1"
+                            className={`gap-1 ${isMobile ? "text-xs" : ""}`}
                           >
-                            <Edit className="h-4 w-4" />
+                            <Edit
+                              className={isMobile ? "h-3 w-3" : "h-4 w-4"}
+                            />
                             Edit
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => handleDeleteCategory(category)}
-                            className="gap-1 text-red-600 hover:text-red-700 hover:border-red-300"
+                            className={`gap-1 text-red-600 hover:text-red-700 hover:border-red-300 ${isMobile ? "text-xs" : ""}`}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2
+                              className={isMobile ? "h-3 w-3" : "h-4 w-4"}
+                            />
                             Delete
                           </Button>
                         </div>
@@ -506,5 +710,5 @@ export function AdminMenuManagement() {
         </TabsContent>
       </Tabs>
     </div>
-  )
+  );
 }
